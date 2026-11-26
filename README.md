@@ -9,7 +9,7 @@ smoke test en `localhost:8080` y publica la imagen en GitHub Container Registry
 | Archivo | Qué es |
 |---------|--------|
 | `app/app.py` | API: `/` responde `PagosYA api <versión>`, `/health` responde `ok` |
-| `app/Dockerfile` | Hornea la versión en `/app/VERSION` con `ARG APP_VERSION` |
+| `app/Dockerfile` | Graba la versión en `/app/VERSION` con `ARG APP_VERSION` |
 | `compose.yml` | Publica `8080 → 8000` (DNAT); la imagen se elige con `IMAGE` y `TAG` |
 | `deploy.sh` | Pipeline local del paso 11 (registry `localhost:5000` + rollback) |
 | `.github/workflows/deploy.yml` | Pipeline del reto en GitHub Actions |
