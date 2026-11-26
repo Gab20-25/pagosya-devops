@@ -32,9 +32,9 @@ En el [paquete `pagosya-api`](https://github.com/Gab20-25/pagosya-devops/pkgs/co
 4. **Arrancar y smoke test:** `docker compose up -d` publica `8080 → 8000` (DNAT) en el runner, y un bucle de hasta 30 `curl -fsS localhost:8080/` exige la respuesta exacta `PagosYA api <TAG>`; si no llega, imprime `ps`, `port` y logs y termina con `exit 1`.
 5. **Publicar solo si el smoke pasó:** los pasos corren en orden y un `exit 1` detiene el job, así que `docker push` (y la etiqueta `last-good`) solo se ejecuta tras un smoke verde; si falla, la imagen no se publica y el commit queda marcado en rojo.
 
-## Cómo provoqué la ejecución en rojo
+## Ejecución en rojo
 
-Igual que el paso 8 del laboratorio: edité `app/app.py` desde GitHub y cambié el puerto
+Igual que el paso 8 del laboratorio, edité `app/app.py` desde GitHub y cambié el puerto
 interno de `8000` a `9000` (commit `46ab388`).
 
 El contenedor arranca (`Up`), pero el DNAT sigue apuntando a `8000` y la app
