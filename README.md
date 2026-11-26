@@ -16,8 +16,13 @@ smoke test en `localhost:8080` y publica la imagen en GitHub Container Registry
 
 ## Ejecuciones
 
-- ✅ En verde: `<pega aquí el enlace a la ejecución verde>`
-- ❌ En rojo: `<pega aquí el enlace a la ejecución roja>`
+| # | Commit | Cambio | Resultado | Enlace |
+|---|--------|--------|-----------|--------|
+| 1 | `74b0845` | Primer despliegue | ✅ Smoke OK, imagen publicada | [ejecución #1](https://github.com/Gab20-25/pagosya-devops/actions/runs/45903504918) |
+| 2 | `46ab388` | Puerto interno cambiado a 9000 | ❌ Smoke falló, imagen **no** publicada | [ejecución #2](https://github.com/Gab20-25/pagosya-devops/actions/runs/45904513665) |
+| 3 | `6708e9a` | Puerto interno restaurado a 8000 | ✅ Smoke OK, imagen publicada como `last-good` | [ejecución #3](https://github.com/Gab20-25/pagosya-devops/actions/runs/45904854494) |
+
+En el [paquete `pagosya-api`](https://github.com/Gab20-25/pagosya-devops/pkgs/container/pagosya-api) solo aparecen `74b0845` y `6708e9a` (más `last-good`): la imagen rota `46ab388` nunca llegó al registry.
 
 ## Explicación de cada TODO
 
@@ -29,16 +34,14 @@ smoke test en `localhost:8080` y publica la imagen en GitHub Container Registry
 
 ## Cómo provoqué la ejecución en rojo
 
-Igual que el paso 8 del laboratorio: cambié el puerto interno de la app.
-
-```bash
-sed -i 's/8000/9000/' app/app.py
-git commit -am "rompo el puerto interno"
-git push
-```
+Igual que el paso 8 del laboratorio: edité `app/app.py` desde GitHub y cambié el puerto
+interno de `8000` a `9000` (commit `46ab388`).
 
 El contenedor arranca (`Up`), pero el DNAT sigue apuntando a `8000` y la app
-escucha en `9000`: el kernel responde con `RST`, `curl` falla, el smoke termina en
+escucha en `9000`. La salida del smoke lo muestra: `docker port` responde
+`8000/tcp -> 0.0.0.0:8080`, mientras nadie escucha en `8000` dentro del contenedor.
+El kernel responde con `RST`, `curl` falla los 30 intentos, el smoke termina en
 `exit 1`, la imagen **no se publica** y el job queda en rojo. Es un problema de
-**puerto**, no de ruta ni de DNS. Después lo arreglé con `git revert HEAD` y
-`git push`, y el pipeline volvió a verde.
+**puerto**, no de ruta ni de DNS.
+
+Después volví a poner `8000` (commit `6708e9a`) y el pipeline volvió a verde.
