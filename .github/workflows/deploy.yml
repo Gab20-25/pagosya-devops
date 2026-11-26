@@ -1,0 +1,84 @@
+name: deploy
+
+on:
+  # TODO 1: un push a la rama main dispara el pipeline
+  push:
+    branches: [main]
+  # Permite lanzarlo a mano desde la pestaña Actions
+  workflow_dispatch:
+
+# TODO 1: nunca dos despliegues a la vez; el segundo espera en cola
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+# GITHUB_TOKEN necesita permiso para escribir paquetes en GHCR
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # TODO 3: hash del commit recortado a 7 caracteres y nombre de la imagen
+      - name: Calcular tag e imagen
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"   # GHCR exige minúsculas
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/$OWNER/pagosya-api" >> "$GITHUB_ENV"
+          echo "Tag: $TAG"
+
+      # TODO 2: iniciar sesión en el registry con secretos, sin escribirlos en el archivo
+      - name: Login en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # TODO 3: construir la imagen con el tag del commit
+      - name: Construir imagen
+        run: |
+          docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE:$TAG" app/
+          docker run --rm "$IMAGE:$TAG" cat /app/VERSION
+
+      # TODO 4: arrancar el contenedor y correr el smoke test en localhost:8080
+      - name: Desplegar en el runner
+        run: docker compose up -d
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            if RESP="$(curl -fsS localhost:8080/ 2>/dev/null)"; then
+              echo "Respuesta: $RESP"
+              if [ "$RESP" = "PagosYA api $TAG" ]; then
+                echo "OK $TAG"
+                exit 0
+              fi
+              echo "::error::La app responde otra versión: $RESP"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::Smoke falló con $TAG: localhost:8080 no responde"
+          docker compose ps
+          docker port "$(docker compose ps -q api)" || true
+          docker compose logs api
+          exit 1
+
+      # TODO 5: publicar la imagen solo si el smoke pasó
+      # Los pasos corren en orden y, si uno falla (exit 1), los siguientes no
+      # se ejecutan: el push nunca ocurre con una imagen rota y el job queda en rojo.
+      - name: Publicar imagen
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker tag "$IMAGE:$TAG" "$IMAGE:last-good"
+          docker push "$IMAGE:last-good"
+
+      - name: Bajar el stack
+        if: always()
+        run: docker compose down

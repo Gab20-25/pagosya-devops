@@ -1,0 +1,8 @@
+services:
+  api:
+    # IMAGE permite usar el mismo compose con el registry local del laboratorio
+    # (localhost:5000) o con GHCR en GitHub Actions.
+    image: ${IMAGE:-localhost:5000/pagosya-api}:${TAG:-dev}
+    ports: ["8080:8000"]
+    # Sin init, Python es PID 1 e ignora SIGTERM: Docker espera 10 s antes de matarlo
+    init: true
