@@ -9,7 +9,7 @@ smoke test en `localhost:8080` y publica la imagen en GitHub Container Registry
 | Archivo | Qué es |
 |---------|--------|
 | `app/app.py` | API: `/` responde `PagosYA api <versión>`, `/health` responde `ok` |
-| `app/Dockerfile` | Graba la versión en `/app/VERSION` con `ARG APP_VERSION` |
+| `app/Dockerfile` | Graba la versión dentro de la imagen, en `/app/VERSION`, con `ARG APP_VERSION` |
 | `compose.yml` | Publica `8080 → 8000` (DNAT); la imagen se elige con `IMAGE` y `TAG` |
 | `deploy.sh` | Pipeline local del paso 11 (registry `localhost:5000` + rollback) |
 | `.github/workflows/deploy.yml` | Pipeline del reto en GitHub Actions |
@@ -28,7 +28,7 @@ En el [paquete `pagosya-api`](https://github.com/Gab20-25/pagosya-devops/pkgs/co
 
 1. **Evento y rama:** `on: push` con `branches: [main]` (más `workflow_dispatch` para relanzar a mano), y `concurrency` con `cancel-in-progress: false` para que dos despliegues nunca corran a la vez: el segundo espera en cola en vez de cortar uno a medias.
 2. **Login en el registry:** `docker/login-action@v3` contra `ghcr.io` con `${{ github.actor }}` y `${{ secrets.GITHUB_TOKEN }}`, un secreto que GitHub crea en cada ejecución y oculta en los logs, así que nada sensible queda escrito en el `.yml` (`permissions: packages: write` le da permiso de subir imágenes).
-3. **Construir con el tag del commit:** `${GITHUB_SHA::7}` recorta el hash a 7 caracteres (como `git rev-parse --short HEAD`), se guarda en `$GITHUB_ENV` y se usa en `docker build --build-arg APP_VERSION="$TAG"`, que hornea la versión en `/app/VERSION`.
+3. **Construir con el tag del commit:** `${GITHUB_SHA::7}` recorta el hash a 7 caracteres (como `git rev-parse --short HEAD`), se guarda en `$GITHUB_ENV` y se usa en `docker build --build-arg APP_VERSION="$TAG"`, que deja la versión grabada dentro de la imagen, en `/app/VERSION`.
 4. **Arrancar y smoke test:** `docker compose up -d` publica `8080 → 8000` (DNAT) en el runner, y un bucle de hasta 30 `curl -fsS localhost:8080/` exige la respuesta exacta `PagosYA api <TAG>`; si no llega, imprime `ps`, `port` y logs y termina con `exit 1`.
 5. **Publicar solo si el smoke pasó:** los pasos corren en orden y un `exit 1` detiene el job, así que `docker push` (y la etiqueta `last-good`) solo se ejecuta tras un smoke verde; si falla, la imagen no se publica y el commit queda marcado en rojo.
 
